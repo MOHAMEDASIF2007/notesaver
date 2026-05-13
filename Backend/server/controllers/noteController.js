@@ -9,6 +9,23 @@ const getNotes = async (req, res) => {
     res.status(200).json(notes);
 };
 
+// @desc    Get single note
+// @route   GET /api/notes/:id
+// @access  Private
+const getNoteById = async (req, res) => {
+    const note = await Note.findById(req.params.id);
+
+    if (!note) {
+        return res.status(404).json({ message: 'Note not found' });
+    }
+
+    if (!req.user || note.user.toString() !== req.user.id) {
+        return res.status(401).json({ message: 'User not authorized' });
+    }
+
+    res.status(200).json(note);
+};
+
 // @desc    Create note
 // @route   POST /api/notes
 // @access  Private
@@ -20,6 +37,12 @@ const createNote = async (req, res) => {
     const note = await Note.create({
         title: req.body.title,
         content: req.body.content,
+        color: req.body.color || 'bg-white',
+        isPinned: req.body.isPinned || false,
+        category: req.body.category || 'General',
+        tags: req.body.tags ? req.body.tags.split(',').map(tag => tag.trim()).filter(Boolean) : [],
+        reminder: req.body.reminder || null,
+        attachments: req.body.attachments || [],
         user: req.user.id
     });
 
@@ -46,7 +69,12 @@ const updateNote = async (req, res) => {
         return res.status(401).json({ message: 'User not authorized' });
     }
 
-    const updatedNote = await Note.findByIdAndUpdate(req.params.id, req.body, {
+    const updateData = { ...req.body };
+    if (updateData.tags && typeof updateData.tags === 'string') {
+        updateData.tags = updateData.tags.split(',').map(tag => tag.trim()).filter(Boolean);
+    }
+
+    const updatedNote = await Note.findByIdAndUpdate(req.params.id, updateData, {
         new: true,
     });
 
@@ -80,6 +108,7 @@ const deleteNote = async (req, res) => {
 
 module.exports = {
     getNotes,
+    getNoteById,
     createNote,
     updateNote,
     deleteNote
